@@ -10,6 +10,7 @@ terraform {
   # bucket / key / region are passed with -backend-config (see README + workflows)
   backend "s3" {
     use_lockfile = true
+    region       = "us-east-1"
   }
 }
 
