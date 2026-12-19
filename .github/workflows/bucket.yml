@@ -24,14 +24,14 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
+          aws-region: ${{ secretsS_REGION }}
           # Option B (OIDC): remove the two key lines above and add:
           # role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
 
       - name: Create and configure S3 state bucket
         env:
           BUCKET_NAME: ${{ inputs.bucket_name }}
-          REGION: ${{ env.AWS_REGION }}
+          REGION: ${{ secrets.AWS_REGION }}
         run: |
           set -euo pipefail
 
