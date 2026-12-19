@@ -18,20 +18,20 @@ variable "environment" {
   default = "dev"
 }
 
-variable "db_instance_class" {
-  type    = string
-  default = "db.t4g.micro"
-}
+# variable "db_instance_class" {
+#   type    = string
+#   default = "db.t4g.micro"
+# }
 
-variable "db_name" {
-  type    = string
-  default = "shop"
-}
+# variable "db_name" {
+#   type    = string
+#   default = "shop"
+# }
 
-variable "db_username" {
-  type    = string
-  default = "admin"
-}
+# variable "db_username" {
+#   type    = string
+#   default = "admin"
+# }
 
 variable "smtp_host" {
   type        = string
@@ -67,20 +67,20 @@ variable "alarm_email" {
 #---------------------------database--------------------#
 
 
-# variable "db_name" {
-#   description = "NOVA MART database name"
-#   type        = string
-#   default     = "novamart"
-# }
+variable "db_name" {
+  description = "NOVA MART database name"
+  type        = string
+  default     = "novamart"
+}
 
-# variable "db_username" {
-#   description = "MySQL database username"
-#   type        = string
-#   default     = "admin"
-# }
+variable "db_username" {
+  description = "MySQL database username"
+  type        = string
+  default     = "admin"
+}
 
-# variable "db_instance_class" {
-#   description = "RDS instance class"
-#   type        = string
-#   default     = "db.t3.micro"
-# }
+variable "db_instance_class" {
+  description = "RDS instance class"
+  type        = string
+  default     = "db.t3.micro"
+}
