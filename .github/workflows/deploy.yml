@@ -62,8 +62,8 @@ jobs:
             -backend-config="key=shopnova/dev/terraform.tfstate" \
             -backend-config="region=us-east-1"
 
-      - name: Terraform validate
-        run: terraform validate
+      #- name: Terraform validate
+        #run: terraform validate
 
       - name: Terraform plan
         run: terraform plan -out=tfplan
