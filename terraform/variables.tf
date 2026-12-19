@@ -67,20 +67,20 @@ variable "alarm_email" {
 #---------------------------database--------------------#
 
 
-variable "db_name" {
-  description = "NOVA MART database name"
-  type        = string
-  default     = "novamart"
-}
+# variable "db_name" {
+#   description = "NOVA MART database name"
+#   type        = string
+#   default     = "novamart"
+# }
 
-variable "db_username" {
-  description = "MySQL database username"
-  type        = string
-  default     = "admin"
-}
+# variable "db_username" {
+#   description = "MySQL database username"
+#   type        = string
+#   default     = "admin"
+# }
 
-variable "db_instance_class" {
-  description = "RDS instance class"
-  type        = string
-  default     = "db.t3.micro"
-}
+# variable "db_instance_class" {
+#   description = "RDS instance class"
+#   type        = string
+#   default     = "db.t3.micro"
+# }

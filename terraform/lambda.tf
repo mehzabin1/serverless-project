@@ -157,17 +157,35 @@ resource "aws_lambda_function" "orders" {
   memory_size      = 512
   timeout          = 30
 
-  vpc_config {
-    subnet_ids         = aws_subnet.private[*].id
-    security_group_ids = [aws_security_group.lambda.id]
-  }
+  # vpc_config {
+  #   subnet_ids         = aws_subnet.private[*].id
+  #   security_group_ids = [aws_security_group.lambda.id]
+  # }
+
+  # environment {
+  #   variables = {
+  #     DB_HOST = aws_db_proxy.main.endpoint
+  #     DB_NAME = var.db_name
+  #     DB_USER = var.db_username
+  #   }
+  # }
+
 
   environment {
     variables = {
-      DB_HOST = aws_db_proxy.main.endpoint
-      DB_NAME = var.db_name
-      DB_USER = var.db_username
+      DB_SECRET_ARN = aws_secretsmanager_secret.db.arn
+      DB_HOST       = aws_db_instance.main.address
+      DB_PORT       = "3306"
+      DB_NAME       = var.db_name
     }
+  }
+
+  vpc_config {
+    subnet_ids = aws_subnet.private[*].id
+
+    security_group_ids = [
+      aws_security_group.lambda.id
+    ]
   }
 
   depends_on = [
