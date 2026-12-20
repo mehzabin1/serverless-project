@@ -345,9 +345,21 @@ footer{background:var(--ink);color:#e8ecff;border-top:0}
   </div>
 </div>
 
+<!-- test payment modal (mock gateway) -->
+<div id="payModal" class="modal hidden">
+  <div class="overlay" onclick="payCancel()"></div>
+  <div class="box">
+    <span class="eyebrow">Test payment</span>
+    <h3>Pay <span id="payAmt"></span></h3>
+    <div class="sub">Simulated gateway. No real money moves.</div>
+    <button id="payOk" class="btn block" onclick="payResult('success')">Simulate successful payment</button>
+    <button class="btn block" style="background:#fff" onclick="payResult('failure')">Simulate failed payment</button>
+    <button class="linkbtn" onclick="payCancel()">Cancel</button>
+  </div>
+</div>
+
 <div id="toasts"></div>
 
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script src="config.js"></script>
 <script>
 const CFG = window.APP_CONFIG;
@@ -510,48 +522,51 @@ async function changeQty(id, d) {
 function openCart() { $("cartOverlay").classList.remove("hidden"); $("drawer").classList.remove("hidden"); }
 function closeCart() { $("cartOverlay").classList.add("hidden"); $("drawer").classList.add("hidden"); }
 
+let payCtx = null;   // the order returned by /payments/create-order
+
 async function checkout() {
   if (!user) { closeCart(); toast("Please log in to checkout"); openAuth("login"); return; }
-  if (!window.Razorpay) { toast("Payment library did not load. Refresh and try again.", "bad"); return; }
   $("checkoutBtn").disabled = true;
-  let paid = false;
   try {
-    await saveCart();   // the payments Lambda recomputes the amount from the saved cart
+    await saveCart();   // the payments Lambda prices the saved cart on the server
     const o = await api("/payments/create-order", { method: "POST" });
-    if (o.error || !o.order_id) {
+    if (o.error || !o.order_token) {
       toast(o.error || o.message || "Could not start payment", "bad");
       $("checkoutBtn").disabled = !cart.length; return;
     }
-    const rzp = new Razorpay({
-      key: o.key_id,
-      order_id: o.order_id,
-      amount: o.amount,
-      currency: o.currency,
-      name: "Cartly",
-      description: "Order payment",
-      prefill: { email: user },
-      theme: { color: "#2b3cff" },
-      handler: async resp => { paid = true; await completeOrder(resp); },
-      modal: { ondismiss: () => { if (!paid) $("checkoutBtn").disabled = !cart.length; } }
-    });
-    rzp.on("payment.failed", resp => {
-      toast((resp.error && resp.error.description) || "Payment failed", "bad");
-      $("checkoutBtn").disabled = !cart.length;
-    });
-    rzp.open();
+    payCtx = o;
+    $("payAmt").textContent = money(o.amount / 100);
+    $("payModal").classList.remove("hidden");
   } catch (e) { toast(e.message, "bad"); $("checkoutBtn").disabled = !cart.length; }
 }
 
-// runs only after Razorpay reports success: verify the signature, then create the order as before
-async function completeOrder(payment) {
+function payCancel() {
+  payCtx = null;
+  $("payModal").classList.add("hidden");
+  $("checkoutBtn").disabled = !cart.length;
+}
+
+async function payResult(outcome) {
+  if (!payCtx) return;
+  if (outcome !== "success") { toast("Payment failed (simulated)", "bad"); payCancel(); return; }
+  const ctx = payCtx;
+  $("payOk").disabled = true;
   try {
     const v = await api("/payments/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payment)
+      body: JSON.stringify({ order_token: ctx.order_token, result: "success" })
     });
-    if (!v.verified) { toast("Payment could not be verified", "bad"); $("checkoutBtn").disabled = !cart.length; return; }
+    if (!v.verified) { toast(v.error || "Payment could not be verified", "bad"); payCancel(); return; }
+    $("payModal").classList.add("hidden"); payCtx = null;
+    await completeOrder();
+  } catch (e) { toast(e.message, "bad"); payCancel(); }
+  finally { $("payOk").disabled = false; }
+}
 
+// runs only after the payment is verified: create the order exactly as before
+async function completeOrder() {
+  try {
     const r = await api("/cart/checkout", { method: "POST" });
     if (r.message && r.total === undefined) { toast(r.message, "bad"); $("checkoutBtn").disabled = !cart.length; return; }
     cart = []; renderCart(); closeCart();
