@@ -221,6 +221,28 @@ footer{background:var(--ink);color:#e8ecff;border-top:0}
 .cc .cimg{z-index:2;top:auto;bottom:16px;right:16px;left:auto;width:118px;height:118px;object-fit:contain;padding:8px;background:#fff;border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);transform:rotate(5deg);-webkit-mask-image:none;mask-image:none}
 .cc:nth-child(2) .cimg{transform:rotate(-5deg)}
 @media(max-width:480px){.cc .cimg{width:92px;height:92px;bottom:12px;right:12px;border-radius:12px;box-shadow:3px 3px 0 var(--ink)}}
+
+/* mock payment dialog: QR + card */
+.paybox{max-height:92vh;overflow:auto}
+#payMain{display:flex;flex-direction:column;gap:13px}
+.paytabs{display:flex;gap:8px}
+.ptab{flex:1;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:9px;font-weight:800;color:var(--ink)}
+.ptab.active{background:var(--yellow);box-shadow:3px 3px 0 var(--ink)}
+.qrwrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;border:2px dashed var(--ink);border-radius:16px;background:#fff}
+.qrwrap svg{width:190px;height:190px;display:block}
+.qrnote{font-size:12px;color:var(--muted);text-align:center}
+.qrtimer{font-weight:800;font-size:13px}
+.wait{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--coral);margin-right:6px;animation:blink 1s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.paypane{display:flex;flex-direction:column;gap:12px}
+.cardrow{display:flex;gap:10px}
+.payfoot{font-size:12px;color:var(--muted);text-align:center}
+.paystate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:46px 10px;text-align:center}
+.spin2{width:46px;height:46px;border-radius:50%;border:5px solid var(--soft);border-top-color:var(--brand);animation:spin2 .8s linear infinite}
+@keyframes spin2{to{transform:rotate(360deg)}}
+.tick{width:68px;height:68px;border-radius:50%;background:var(--mintb);display:grid;place-items:center;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.wait,.spin2,.tick{animation:none}}
 </style>
 </head>
 <body>
@@ -347,14 +369,46 @@ footer{background:var(--ink);color:#e8ecff;border-top:0}
 
 <!-- test payment modal (mock gateway) -->
 <div id="payModal" class="modal hidden">
-  <div class="overlay" onclick="payCancel()"></div>
-  <div class="box">
-    <span class="eyebrow">Test payment</span>
-    <h3>Pay <span id="payAmt"></span></h3>
-    <div class="sub">Simulated gateway. No real money moves.</div>
-    <button id="payOk" class="btn block" onclick="payResult('success')">Simulate successful payment</button>
-    <button class="btn block" style="background:#fff" onclick="payResult('failure')">Simulate failed payment</button>
-    <button class="linkbtn" onclick="payCancel()">Cancel</button>
+  <div class="overlay" onclick="if(!$('payMain').classList.contains('hidden'))payCancel()"></div>
+  <div class="box paybox">
+    <div id="payMain">
+      <span class="eyebrow">Cartly pay · test mode</span>
+      <h3>Pay <span id="payAmt"></span></h3>
+      <div class="paytabs">
+        <button id="tabQr" class="ptab active" onclick="payTab('qr')">Scan QR</button>
+        <button id="tabCard" class="ptab" onclick="payTab('card')">Card</button>
+      </div>
+
+      <div id="paneQr" class="paypane">
+        <div class="qrwrap">
+          <div id="payQr"></div>
+          <div class="qrtimer"><span class="wait"></span>Waiting for payment · <span id="payTimer">05:00</span></div>
+          <div class="qrnote">Scan with any UPI app<br>Demo QR (not scannable) · Ref <span id="payRef"></span></div>
+        </div>
+        <button class="btn block" onclick="payResult('success')">Simulate scan &amp; pay</button>
+      </div>
+
+      <div id="paneCard" class="paypane hidden">
+        <input id="payCardNo" inputmode="numeric" autocomplete="off" placeholder="Card number" oninput="this.value=this.value.replace(/\D/g,'').slice(0,16).replace(/(.{4})/g,'$1 ').trim()">
+        <div class="cardrow">
+          <input id="payExp" inputmode="numeric" autocomplete="off" placeholder="MM/YY" oninput="let v=this.value.replace(/\D/g,'').slice(0,4);this.value=v.length>2?v.slice(0,2)+'/'+v.slice(2):v">
+          <input id="payCvv" inputmode="numeric" autocomplete="off" placeholder="CVV" maxlength="4" oninput="this.value=this.value.replace(/\D/g,'')">
+        </div>
+        <div class="err" id="payCardErr"></div>
+        <button id="payCardBtn" class="btn block" onclick="payCard()">Pay</button>
+        <div class="qrnote">Test card 4111 1111 1111 1111, any future date, any CVV.<br>Use 4000 0000 0000 0002 to see a decline.</div>
+      </div>
+
+      <button class="linkbtn" onclick="payResult('failure')">Simulate failed payment</button>
+      <button class="linkbtn" style="color:var(--muted)" onclick="payCancel()">Cancel</button>
+      <div class="payfoot">Demo gateway · no real money moves</div>
+    </div>
+
+    <div id="payBusy" class="paystate hidden"><div class="spin2"></div><b>Confirming payment…</b><span class="qrnote">Please don't close this window</span></div>
+    <div id="payDone" class="paystate hidden">
+      <div class="tick"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#14142b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <b>Payment successful</b><span class="qrnote">Placing your order…</span>
+    </div>
   </div>
 </div>
 
@@ -523,6 +577,58 @@ function openCart() { $("cartOverlay").classList.remove("hidden"); $("drawer").c
 function closeCart() { $("cartOverlay").classList.add("hidden"); $("drawer").classList.add("hidden"); }
 
 let payCtx = null;   // the order returned by /payments/create-order
+let payTimer = null, payLeft = 0;
+
+/* deterministic, decorative QR-style code (NOT a real QR: it cannot be scanned or paid to) */
+function mockQrSvg(seed) {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  const rnd = () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  const N = 29, cell = new Array(N * N).fill(0), fixed = new Array(N * N).fill(false);
+  const put = (r, c, v) => { if (r < 0 || c < 0 || r >= N || c >= N) return; cell[r * N + c] = v; fixed[r * N + c] = true; };
+  const finder = (r, c) => {
+    for (let y = -1; y <= 7; y++) for (let x = -1; x <= 7; x++) {
+      const edge = y === -1 || x === -1 || y === 7 || x === 7;
+      const on = !edge && (y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4));
+      put(r + y, c + x, on ? 1 : 0);
+    }
+  };
+  finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+  for (let i = 8; i < N - 8; i++) { put(6, i, i % 2 === 0 ? 1 : 0); put(i, 6, i % 2 === 0 ? 1 : 0); }
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) put(N - 7 + dy, N - 7 + dx, Math.max(Math.abs(dy), Math.abs(dx)) === 1 ? 0 : 1);
+  for (let y = 11; y <= 17; y++) for (let x = 11; x <= 17; x++) put(y, x, 0);   // clear box for the logo
+  for (let i = 0; i < N * N; i++) if (!fixed[i]) cell[i] = rnd() < 0.5 ? 1 : 0;
+  let d = "";
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (cell[y * N + x]) d += `M${x} ${y}h1v1h-1z`;
+  return `<svg viewBox="-2 -2 ${N + 4} ${N + 4}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Demo payment QR code">` +
+    `<rect x="-2" y="-2" width="${N + 4}" height="${N + 4}" fill="#fff"/><path d="${d}" fill="#14142b"/>` +
+    `<rect x="12.5" y="12.5" width="4" height="4" rx=".6" fill="#ffd84a" stroke="#14142b" stroke-width=".35"/></svg>`;
+}
+
+function payTab(t) {
+  $("paneQr").classList.toggle("hidden", t !== "qr");
+  $("paneCard").classList.toggle("hidden", t !== "card");
+  $("tabQr").classList.toggle("active", t === "qr");
+  $("tabCard").classList.toggle("active", t === "card");
+}
+
+function payStartTimer() {
+  clearInterval(payTimer); payLeft = 300;
+  const tick = () => {
+    const m = String(Math.floor(payLeft / 60)).padStart(2, "0"), s = String(payLeft % 60).padStart(2, "0");
+    $("payTimer").textContent = m + ":" + s;
+    if (payLeft <= 0) { toast("Payment session expired", "bad"); payCancel(); return; }
+    payLeft--;
+  };
+  tick(); payTimer = setInterval(tick, 1000);
+}
+
+function payReset() {
+  clearInterval(payTimer);
+  $("payMain").classList.remove("hidden"); $("payBusy").classList.add("hidden"); $("payDone").classList.add("hidden");
+  $("payCardNo").value = ""; $("payExp").value = ""; $("payCvv").value = ""; $("payCardErr").textContent = "";
+  payTab("qr");
+}
 
 async function checkout() {
   if (!user) { closeCart(); toast("Please log in to checkout"); openAuth("login"); return; }
@@ -535,33 +641,64 @@ async function checkout() {
       $("checkoutBtn").disabled = !cart.length; return;
     }
     payCtx = o;
-    $("payAmt").textContent = money(o.amount / 100);
+    payReset();
+    const amt = money(o.amount / 100);
+    $("payAmt").textContent = amt;
+    $("payCardBtn").textContent = "Pay " + amt;
+    $("payQr").innerHTML = mockQrSvg(o.order_id);
+    $("payRef").textContent = String(o.order_id).replace("mock_order_", "").slice(0, 8).toUpperCase();
     $("payModal").classList.remove("hidden");
+    payStartTimer();
   } catch (e) { toast(e.message, "bad"); $("checkoutBtn").disabled = !cart.length; }
 }
 
 function payCancel() {
   payCtx = null;
   $("payModal").classList.add("hidden");
+  payReset();
   $("checkoutBtn").disabled = !cart.length;
 }
+
+function luhn(n) {
+  let sum = 0, dbl = false;
+  for (let i = n.length - 1; i >= 0; i--) { let x = Number(n[i]); if (dbl) { x *= 2; if (x > 9) x -= 9; } sum += x; dbl = !dbl; }
+  return sum % 10 === 0;
+}
+
+function payCard() {
+  const err = $("payCardErr"); err.textContent = "";
+  const no = $("payCardNo").value.replace(/\s+/g, ""), exp = $("payExp").value.trim(), cvv = $("payCvv").value.trim();
+  if (!/^\d{16}$/.test(no) || !luhn(no)) { err.textContent = "Enter a valid test card number."; return; }
+  const m = exp.match(/^(\d{2})\/(\d{2})$/), now = new Date();
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > 12 || (2000 + Number(m[2])) * 12 + Number(m[1]) < now.getFullYear() * 12 + now.getMonth() + 1) {
+    err.textContent = "Enter a future expiry date (MM/YY)."; return;
+  }
+  if (!/^\d{3,4}$/.test(cvv)) { err.textContent = "Enter the 3 or 4 digit CVV."; return; }
+  if (no === "4000000000000002") { err.textContent = "Card declined (simulated). Try another card."; return; }
+  payResult("success");
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function payResult(outcome) {
   if (!payCtx) return;
   if (outcome !== "success") { toast("Payment failed (simulated)", "bad"); payCancel(); return; }
   const ctx = payCtx;
-  $("payOk").disabled = true;
+  clearInterval(payTimer);
+  $("payMain").classList.add("hidden"); $("payBusy").classList.remove("hidden");
   try {
+    await wait(1800);   // feels like a real bank confirmation
     const v = await api("/payments/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order_token: ctx.order_token, result: "success" })
     });
     if (!v.verified) { toast(v.error || "Payment could not be verified", "bad"); payCancel(); return; }
-    $("payModal").classList.add("hidden"); payCtx = null;
+    $("payBusy").classList.add("hidden"); $("payDone").classList.remove("hidden");
+    await wait(1300);
+    $("payModal").classList.add("hidden"); payCtx = null; payReset();
     await completeOrder();
   } catch (e) { toast(e.message, "bad"); payCancel(); }
-  finally { $("payOk").disabled = false; }
 }
 
 // runs only after the payment is verified: create the order exactly as before
