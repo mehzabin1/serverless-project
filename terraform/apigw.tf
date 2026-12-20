@@ -16,7 +16,7 @@ locals {
     "GET /api/orders"            = { fn = "orders", auth = true }
     "POST /api/payments/create-order" = { fn = "payments", auth = true }
     "POST /api/payments/verify"       = { fn = "payments", auth = true }
-    "POST /api/payments/webhook"      = { fn = "payments", auth = false }
+  
   }
 }
 

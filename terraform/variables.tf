@@ -88,22 +88,6 @@ variable "db_instance_class" {
 
 # payment
 
-variable "razorpay_key_id" {
-  type        = string
-  description = "Razorpay key id (rzp_test_...)"
-}
-
-variable "razorpay_key_secret" {
-  type      = string
-  sensitive = true
-}
-
-variable "razorpay_webhook_secret" {
-  type        = string
-  sensitive   = true
-  description = "Any random string; must match the secret set in the Razorpay dashboard"
-}
-
 variable "payment_currency" {
   type    = string
   default = "INR"
