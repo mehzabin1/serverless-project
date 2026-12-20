@@ -3,6 +3,7 @@ locals {
     catalog = aws_lambda_function.catalog.arn
     cart    = aws_lambda_function.cart.arn
     orders  = aws_lambda_function.orders.arn
+    payments = aws_lambda_function.payments.arn
   }
 
   # auth = true -> requires a valid Cognito ID token
@@ -13,6 +14,9 @@ locals {
     "PUT /api/cart"              = { fn = "cart", auth = true }
     "POST /api/cart/checkout"    = { fn = "cart", auth = true }
     "GET /api/orders"            = { fn = "orders", auth = true }
+    "POST /api/payments/create-order" = { fn = "payments", auth = true }
+    "POST /api/payments/verify"       = { fn = "payments", auth = true }
+    "POST /api/payments/webhook"      = { fn = "payments", auth = false }
   }
 }
 
