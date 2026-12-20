@@ -86,12 +86,14 @@ resource "aws_iam_role_policy" "orders" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      {
-        Effect = "Allow"
-        Action = ["rds-db:connect"]
-        # proxy resource id = last segment of the proxy ARN (prx-xxxx)
-        Resource = "arn:aws:rds-db:${var.aws_region}:${data.aws_caller_identity.current.account_id}:dbuser:${element(split(":", aws_db_proxy.main.arn), 6)}/${var.db_username}"
-      },
+      # [COMMENTED OUT - RDS Proxy removed] IAM database auth through the proxy is no longer used.
+      # The Lambda now reads the DB password from Secrets Manager (policy: aws_iam_role_policy.lambda_db_secret in rds.tf).
+      # {
+      #   Effect = "Allow"
+      #   Action = ["rds-db:connect"]
+      #   # proxy resource id = last segment of the proxy ARN (prx-xxxx)
+      #   Resource = "arn:aws:rds-db:${var.aws_region}:${data.aws_caller_identity.current.account_id}:dbuser:${element(split(":", aws_db_proxy.main.arn), 6)}/${var.db_username}"
+      # },
       {
         Effect   = "Allow"
         Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
@@ -191,7 +193,12 @@ resource "aws_lambda_function" "orders" {
   depends_on = [
     aws_cloudwatch_log_group.lambda,
     aws_iam_role_policy_attachment.orders_vpc,
-    aws_db_proxy_target.main,
+    # aws_db_proxy_target.main,   # [COMMENTED OUT - RDS Proxy removed]
+    # [ADDED] make sure the DB, its secret and the Secrets Manager endpoint exist before the Lambda
+    aws_db_instance.main,
+    aws_secretsmanager_secret_version.db,
+    aws_iam_role_policy.lambda_db_secret,
+    aws_vpc_endpoint.secretsmanager,
   ]
 }
 

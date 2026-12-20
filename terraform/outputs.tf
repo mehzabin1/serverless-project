@@ -18,9 +18,10 @@ output "api_endpoint" {
   value = aws_apigatewayv2_api.main.api_endpoint
 }
 
-output "rds_proxy_endpoint" {
-  value = aws_db_proxy.main.endpoint
-}
+# [COMMENTED OUT - RDS Proxy removed] replaced by output "rds_endpoint" in rds.tf
+# output "rds_proxy_endpoint" {
+#   value = aws_db_proxy.main.endpoint
+# }
 
 output "user_pool_id" {
   value = aws_cognito_user_pool.main.id

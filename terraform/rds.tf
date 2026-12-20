@@ -1,4 +1,3 @@
-
 # ------------------------------------------
 # LAMBDA SECURITY GROUP
 # ------------------------------------------
@@ -141,7 +140,8 @@ resource "aws_secretsmanager_secret_version" "db" {
 
 resource "aws_iam_role_policy" "lambda_db_secret" {
   name = "${local.name}-lambda-db-secret"
-  role = aws_iam_role.lambda.id
+  # role = aws_iam_role.lambda.id   # [COMMENTED OUT - aws_iam_role.lambda uses for_each, so it needs an instance key]
+  role = aws_iam_role.lambda["orders"].id
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -158,6 +158,43 @@ resource "aws_iam_role_policy" "lambda_db_secret" {
       }
     ]
   })
+}
+
+# ------------------------------------------
+# [ADDED] SECRETS MANAGER VPC ENDPOINT
+# The VPC has no NAT gateway, so the orders Lambda (inside the VPC) can only
+# reach Secrets Manager through this interface endpoint (~$7/month).
+# ------------------------------------------
+
+resource "aws_security_group" "secrets_endpoint" {
+  name        = "${local.name}-secrets-endpoint-sg"
+  description = "Secrets Manager VPC endpoint"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description     = "HTTPS from the orders Lambda"
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [aws_security_group.lambda.id]
+  }
+
+  tags = {
+    Name = "${local.name}-secrets-endpoint-sg"
+  }
+}
+
+resource "aws_vpc_endpoint" "secretsmanager" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${var.aws_region}.secretsmanager"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = [aws_subnet.private[0].id] # one subnet keeps it to a single endpoint
+  security_group_ids  = [aws_security_group.secrets_endpoint.id]
+  private_dns_enabled = true
+
+  tags = {
+    Name = "${local.name}-secretsmanager-endpoint"
+  }
 }
 
 # ------------------------------------------
@@ -330,4 +367,3 @@ output "db_secret_arn" {
 #   target_group_name      = aws_db_proxy_default_target_group.main.name
 #   db_instance_identifier = aws_db_instance.main.identifier
 # }
-
