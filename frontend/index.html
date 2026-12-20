@@ -323,7 +323,7 @@ footer{background:var(--ink);color:#e8ecff;border-top:0}
   <div class="items" id="cartItems"></div>
   <div class="foot">
     <div class="total"><span>Total</span><span id="cartTotal">$0.00</span></div>
-    <button id="checkoutBtn" class="btn block" onclick="checkout()">Place order</button>
+    <button id="checkoutBtn" class="btn block" onclick="checkout()">Pay &amp; place order</button>
   </div>
 </aside>
 
@@ -347,6 +347,7 @@ footer{background:var(--ink);color:#e8ecff;border-top:0}
 
 <div id="toasts"></div>
 
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script src="config.js"></script>
 <script>
 const CFG = window.APP_CONFIG;
@@ -511,17 +512,54 @@ function closeCart() { $("cartOverlay").classList.add("hidden"); $("drawer").cla
 
 async function checkout() {
   if (!user) { closeCart(); toast("Please log in to checkout"); openAuth("login"); return; }
+  if (!window.Razorpay) { toast("Payment library did not load. Refresh and try again.", "bad"); return; }
   $("checkoutBtn").disabled = true;
+  let paid = false;
   try {
-    await saveCart();
+    await saveCart();   // the payments Lambda recomputes the amount from the saved cart
+    const o = await api("/payments/create-order", { method: "POST" });
+    if (o.error || !o.order_id) {
+      toast(o.error || o.message || "Could not start payment", "bad");
+      $("checkoutBtn").disabled = !cart.length; return;
+    }
+    const rzp = new Razorpay({
+      key: o.key_id,
+      order_id: o.order_id,
+      amount: o.amount,
+      currency: o.currency,
+      name: "Cartly",
+      description: "Order payment",
+      prefill: { email: user },
+      theme: { color: "#2b3cff" },
+      handler: async resp => { paid = true; await completeOrder(resp); },
+      modal: { ondismiss: () => { if (!paid) $("checkoutBtn").disabled = !cart.length; } }
+    });
+    rzp.on("payment.failed", resp => {
+      toast((resp.error && resp.error.description) || "Payment failed", "bad");
+      $("checkoutBtn").disabled = !cart.length;
+    });
+    rzp.open();
+  } catch (e) { toast(e.message, "bad"); $("checkoutBtn").disabled = !cart.length; }
+}
+
+// runs only after Razorpay reports success: verify the signature, then create the order as before
+async function completeOrder(payment) {
+  try {
+    const v = await api("/payments/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payment)
+    });
+    if (!v.verified) { toast("Payment could not be verified", "bad"); $("checkoutBtn").disabled = !cart.length; return; }
+
     const r = await api("/cart/checkout", { method: "POST" });
-    if (r.message && r.total === undefined) { toast(r.message, "bad"); $("checkoutBtn").disabled = false; return; }
+    if (r.message && r.total === undefined) { toast(r.message, "bad"); $("checkoutBtn").disabled = !cart.length; return; }
     cart = []; renderCart(); closeCart();
-    toast(`Order placed (${money(r.total)}). Confirmation email sent to ${user}`, "ok");
+    toast(`Payment received. Order placed (${money(r.total)}). Confirmation email sent to ${user}`, "ok");
     show("orders");
     pollTimers.forEach(clearTimeout);
     pollTimers = [setTimeout(loadOrders, 3500), setTimeout(loadOrders, 8000)];
-  } catch (e) { toast(e.message, "bad"); $("checkoutBtn").disabled = false; }
+  } catch (e) { toast(e.message, "bad"); $("checkoutBtn").disabled = !cart.length; }
 }
 
 /* ---------- orders ---------- */
